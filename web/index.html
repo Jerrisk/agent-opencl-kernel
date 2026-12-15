@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attention 实现对比 · Scalar / NEON / OpenCL / MLX</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <h1>Attention 实现对比</h1>
+    <p class="sub">同一个 <code>O = softmax(Q·Kᵀ/√D)·V</code>，四种本地实现：Scalar 参考、NEON、OpenCL、MLX。</p>
+    <dl class="meta">
+      <div><dt>数据来源</dt><dd><code>make check</code> 实测输出与源码</dd></div>
+      <div><dt>硬件</dt><dd>Apple M4 Pro（macOS，OpenCL 1.2 GPU 设备）</dd></div>
+      <div><dt>输入 shape</dt><dd>N=1024, D=64, float32, 单头, 无 causal mask</dd></div>
+      <div><dt>测量方式</dt><dd>各实现跑 7 轮取中位数；计时范围不同，详见下方各实现说明</dd></div>
+    </dl>
+    <p class="notice">所有数值均为<b>近似值</b>，只在上述机器与 shape 下成立；缺失的数据标为「尚无记录」，不做估算。</p>
+  </header>
+
+  <main>
+    <nav class="toc" aria-label="页面导航">
+      <a href="#chart">延迟与加速比</a>
+      <a href="#table">指标总表</a>
+      <a href="#impl">实现与内存特征</a>
+      <a href="#record">如何补录数据</a>
+    </nav>
+
+    <section id="chart" aria-labelledby="chart-title">
+      <h2 id="chart-title">延迟与加速比</h2>
+
+      <form class="controls" id="controls">
+        <fieldset>
+          <legend>指标</legend>
+          <label><input type="radio" name="metric" value="latency" checked> 延迟 (ms)</label>
+          <label><input type="radio" name="metric" value="speedup"> 相对 Scalar 加速比 (x)</label>
+        </fieldset>
+        <fieldset>
+          <legend>后端</legend>
+          <div id="backend-filters"></div>
+        </fieldset>
+        <button type="button" id="reset">重置筛选</button>
+      </form>
+
+      <p id="chart-summary" class="chart-summary" aria-live="polite"></p>
+      <p class="note">加速比图按表内近似延迟计算；表格另列基准程序直接输出的加速比。延迟经过取整，因此两种加速比可能略有差异。</p>
+      <div id="chart-bars" class="chart"></div>
+    </section>
+
+    <section id="table" aria-labelledby="table-title">
+      <h2 id="table-title">指标总表</h2>
+      <div class="table-wrap">
+        <table id="metrics-table">
+          <caption>Apple M4 Pro · N=1024, D=64 · 延迟为近似值；加速比同时列出换算值与基准报告值</caption>
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="impl" aria-labelledby="impl-title">
+      <h2 id="impl-title">实现与内存特征</h2>
+      <p class="note">计算流程与内存占用来自源码阅读；内存为 float32 缓冲区大小的推算（N=1024, D=64），非实测。</p>
+      <div class="cards" id="impl-cards"></div>
+    </section>
+
+    <section id="record" aria-labelledby="record-title">
+      <h2 id="record-title">如何补录数据</h2>
+      <p>四个后端的数据均来自同一台机器上 <code>make check</code> / <code>make run-*</code> 的输出（7 轮中位数）。MLX 基准已对齐为 N=1024, D=64，但其计时含 Python 调度开销，口径与 C 版本不完全相同。</p>
+      <p>补录步骤：</p>
+      <ol>
+        <li>在同一台机器上运行基准，并记录输出的 shape、causal 设置与设备名：
+          <pre>make &amp;&amp; make run-neon
+make run-opencl
+make run-mlx</pre></li>
+        <li>仅当实测设备与 shape 和本页一致时，才把结果加入对比。打开 <code>web/app.js</code> 的 <code>BENCHMARKS</code>，更新对应后端的 <code>latencyMs</code>、<code>latencyNote</code>、<code>reportedSpeedup</code>、<code>accuracy</code> 与 <code>source</code>；把 shape 或计时条件差异写进 <code>notes</code>。按延迟换算的加速比会自动重算；基准报告的加速比需要同步更新。</li>
+        <li>刷新页面即可；表格与图表会自动重新计算加速比。</li>
+      </ol>
+    </section>
+  </main>
+
+  <footer>
+    <p>纯静态页面，无外部依赖。查看方式：在仓库根目录执行 <code>python3 -m http.server 8000</code>，打开 <code>http://localhost:8000/web/</code>；也可直接双击 <code>web/index.html</code>。</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
