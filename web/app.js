@@ -60,6 +60,8 @@
       latencyMs: 0.21,
       latencyNote: "0.21 ms（mx.fast 融合内核，7 轮中位数，0.19–0.23）",
       reportedSpeedup: null,
+      // MLX 脚本不运行 C 标量参考；它打印的加速比是「融合内核 vs MLX 手写版」，基准不同，不能填入此列。
+      reportedSpeedupNote: "不适用（脚本不跑标量参考）",
       accuracy: "手写版 vs 融合内核（head_dim=64）max abs diff 1.2e-6（阈值 1e-5，PASS）",
       timing: "3 次预热；7 轮，每轮 20 次、每次 mx.eval 同步后取平均，取中位数；含 Python 调度开销，与 C 版本计时口径不完全相同。",
       flow: ["手写版：QKᵀ × scale → 加 mask → mx.softmax → 与 V 矩阵乘", "优化版：mx.fast.scaled_dot_product_attention（融合内核）", "另有 nn.MultiHeadAttention 与 Transformer block"],
@@ -184,7 +186,11 @@
         b.device,
         b.latencyMs == null ? null : b.latencyNote,
         b.id === baseline.id ? "1.0x（基准）" : speedupOf(b) == null ? null : fmtSpeedup(speedupOf(b)),
-        b.reportedSpeedup == null ? null : `${b.reportedSpeedup}x`,
+        b.id === baseline.id
+          ? "1.0x（基准）"
+          : b.reportedSpeedup != null
+            ? `${b.reportedSpeedup}x`
+            : b.reportedSpeedupNote || null,
         b.accuracy,
         b.source,
       ];
