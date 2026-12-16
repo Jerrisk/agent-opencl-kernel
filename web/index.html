@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Attention 实现对比 · Scalar / NEON / OpenCL / MLX</title>
+  <title>Attention 实现对比 · CPU / GPU / 编译器</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="hero">
     <h1>Attention 实现对比</h1>
-    <p class="sub">同一个 <code>O = softmax(Q·Kᵀ/√D)·V</code>，四种本地实现：Scalar 参考、NEON、OpenCL、MLX。</p>
+    <p class="sub">同一个 <code>O = softmax(Q·Kᵀ/√D)·V</code>，多种本地实现：Scalar 参考、NEON、Accelerate、BNNS、TVM（CPU / Metal）、OpenCL、MLX、torch MPS。</p>
     <dl class="meta">
-      <div><dt>数据来源</dt><dd><code>make check</code> 实测输出与源码</dd></div>
+      <div><dt>数据来源</dt><dd>同一台机器上串行执行 <code>make run-*</code> 的实测输出与源码（2026-12-16）</dd></div>
       <div><dt>硬件</dt><dd>Apple M4 Pro（macOS，OpenCL 1.2 GPU 设备）</dd></div>
       <div><dt>输入 shape</dt><dd>N=1024, D=64, float32, 单头, 无 causal mask</dd></div>
       <div><dt>测量方式</dt><dd>各实现跑 7 轮取中位数；计时范围不同，详见下方各实现说明</dd></div>
@@ -61,19 +61,21 @@
 
     <section id="impl" aria-labelledby="impl-title">
       <h2 id="impl-title">实现与内存特征</h2>
-      <p class="note">计算流程与内存占用来自源码阅读；内存为 float32 缓冲区大小的推算（N=1024, D=64），非实测。</p>
+      <p class="note">计算流程与内存占用来自源码阅读；内存为 float32 缓冲区大小的推算（N=1024, D=64），非实测。TVM 的手写档在图表和总表中单列，实现说明合并在对应的「调优」卡片里。</p>
       <div class="cards" id="impl-cards"></div>
     </section>
 
     <section id="record" aria-labelledby="record-title">
       <h2 id="record-title">如何补录数据</h2>
-      <p>四个后端的数据均来自同一台机器上 <code>make check</code> / <code>make run-*</code> 的输出（7 轮中位数）。MLX 基准已对齐为 N=1024, D=64，但其计时含 Python 调度开销，口径与 C 版本不完全相同。</p>
+      <p>所有后端的数据都来自同一台机器上依次执行 <code>make run-*</code> 的输出（7 轮中位数）。Python 后端（MLX、torch MPS、TVM）的计时含 Python / VM 调度开销，口径与 C 版本不完全相同；它们不跑标量参考，加速比只按延迟换算。</p>
       <p>补录步骤：</p>
       <ol>
         <li>在同一台机器上运行基准，并记录输出的 shape、causal 设置与设备名：
           <pre>make &amp;&amp; make run-neon
 make run-opencl
-make run-mlx</pre></li>
+make run-accelerate run-bnns
+make run-mlx run-torch
+make run-tvm</pre></li>
         <li>仅当实测设备与 shape 和本页一致时，才把结果加入对比。打开 <code>web/app.js</code> 的 <code>BENCHMARKS</code>，更新对应后端的 <code>latencyMs</code>、<code>latencyNote</code>、<code>reportedSpeedup</code>、<code>accuracy</code> 与 <code>source</code>；把 shape 或计时条件差异写进 <code>notes</code>。按延迟换算的加速比会自动重算；基准报告的加速比需要同步更新。</li>
         <li>刷新页面即可；表格与图表会自动重新计算加速比。</li>
       </ol>
